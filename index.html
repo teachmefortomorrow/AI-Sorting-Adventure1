@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Sorting Adventure</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script src="https://unpkg.com/react-dnd@16/dist/umd/ReactDnd.min.js"></script>
+    <script src="https://unpkg.com/react-dnd-html5-backend@16/dist/umd/ReactDndHTML5Backend.min.js"></script>
+
+    <style>
+        /* Basic body styling */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f8fafc; /* Tailwind bg-gray-50 */
+        }
+        
+        /* Custom animation for the feedback */
+        @keyframes pulse-once {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+        .animate-pulse-once {
+            animation: pulse-once 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Replaced ES6 imports with constants from global CDN objects
+        const { useState, useCallback, useMemo, useEffect } = React;
+        const { DndProvider, useDrag, useDrop } = ReactDnd;
+        const { HTML5Backend } = ReactDndHTML5Backend;
+
+        // --- MASTER DATA ---
+
+        // 1. All 60 Items with all their properties
+        const MASTER_ITEMS = [
+            // --- Animals (1-8, 27-37) ---
+            { id: 1, emoji: '🐘', name: 'Elephant', category: 'Animal', subCategory: 'Zoo', color: 'Gray', size: 'Large' },
+            { id: 2, emoji: '🦒', name: 'Giraffe', category: 'Animal', subCategory: 'Zoo', color: 'Yellow', size: 'Large' },
+            { id: 3, emoji: '🦜', name: 'Parrot', category: 'Animal', subCategory: 'Bird', color: 'Green', size: 'Medium' },
+            { id: 4, emoji: '🐠', name: 'Tropical Fish', category: 'Animal', subCategory: 'Fish', color: 'Orange', size: 'Small' },
+            { id: 5, emoji: '🐑', name: 'Sheep', category: 'Animal', subCategory: 'Farm', color: 'White', size: 'Medium' },
+            { id: 6, emoji: '🐄', name: 'Cow', category: 'Animal', subCategory: 'Farm', color: 'Black', size: 'Large' },
+            { id: 7, emoji: '🐧', name: 'Penguin', category: 'Animal', subCategory: 'Bird', color: 'Black', size: 'Medium' },
+            { id: 8, emoji: '🐟', name: 'Fish', category: 'Animal', subCategory: 'Fish', color: 'Blue', size: 'Small' }, 
+            { id: 27, emoji: '🐷', name: 'Pig', category: 'Animal', subCategory: 'Farm', color: 'Pink', size: 'Medium' },
+            { id: 28, emoji: '🐔', name: 'Chicken', category: 'Animal', subCategory: 'Farm', color: 'White', size: 'Small' },
+            { id: 29, emoji: '🐐', name: 'Goat', category: 'Animal', subCategory: 'Farm', color: 'Brown', size: 'Medium' },
+            { id: 30, emoji: '🐎', name: 'Horse', category: 'Animal', subCategory: 'Farm', color: 'Brown', size: 'Large' },
+            { id: 31, emoji: '🐅', name: 'Tiger', category: 'Animal', subCategory: 'Zoo', color: 'Orange', size: 'Large' },
+            { id: 32, emoji: '🐼', name: 'Panda', category: 'Animal', subCategory: 'Zoo', color: 'Black', size: 'Large' },
+            { id: 33, emoji: '🐍', name: 'Snake', category: 'Animal', subCategory: 'Zoo', color: 'Green', size: 'Medium' },
+            { id: 34, emoji: '🐦', name: 'Blue Bird', category: 'Animal', subCategory: 'Bird', color: 'Blue', size: 'Small' },
+            { id: 35, emoji: '🦅', name: 'Crow', category: 'Animal', subCategory: 'Bird', color: 'Black', size: 'Medium' },
+            { id: 36, emoji: '🦈', name: 'Shark', category: 'Animal', subCategory: 'Fish', color: 'Gray', size: 'Large' },
+            { id: 37, emoji: '🐡', name: 'Blowfish', category: 'Animal', subCategory: 'Fish', color: 'Yellow', size: 'Medium' },
+            
+            // --- Food (9-14, 38-46) ---
+            { id: 9, emoji: '🍎', name: 'Apple', category: 'Food', subCategory: 'Fruit', color: 'Red', size: 'Small' },
+            { id: 10, emoji: '🥕', name: 'Carrot', category: 'Food', subCategory: 'Vegetable', color: 'Orange', size: 'Small' },
+            { id: 11, emoji: '🍇', name: 'Grapes', category: 'Food', subCategory: 'Fruit', color: 'Purple', size: 'Small' },
+            { id: 12, emoji: '🥦', name: 'Broccoli', category: 'Food', subCategory: 'Vegetable', color: 'Green', size: 'Small' },
+            { id: 13, emoji: '🍩', name: 'Doughnut', category: 'Food', subCategory: 'Snack Food', color: 'Pink', size: 'Small' },
+            { id: 14, emoji: '🍪', name: 'Cookie', category: 'Food', subCategory: 'Snack Food', color: 'Brown', size: 'Small' },
+            { id: 38, emoji: '🍅', name: 'Tomato', category: 'Food', subCategory: 'Vegetable', color: 'Red', size: 'Small' },
+            { id: 39, emoji: '🥑', name: 'Avocado', category: 'Food', subCategory: 'Vegetable', color: 'Green', size: 'Medium' }, 
+            { id: 40, emoji: '🥗', name: 'Green Salad', category: 'Food', subCategory: 'Vegetable', color: 'Green', size: 'Medium' },
+            { id: 41, emoji: '🍔', name: 'Hamburger', category: 'Food', subCategory: 'Meal', color: 'Brown', size: 'Medium' },
+            { id: 42, emoji: '🍕', name: 'Pizza', category: 'Food', subCategory: 'Meal', color: 'Red', size: 'Large' },
+            { id: 43, emoji: '🍟', name: 'French Fries', category: 'Food', subCategory: 'Snack Food', color: 'Yellow', size: 'Small' },
+            { id: 44, emoji: '🍫', name: 'Chocolate Bar', category: 'Food', subCategory: 'Snack Food', color: 'Brown', size: 'Small' },
+            { id: 45, emoji: '🍦', name: 'Ice Cream', category: 'Food', subCategory: 'Snack Food', color: 'White', size: 'Small' },
+            { id: 46, emoji: '🧁', name: 'Cupcake', category: 'Food', subCategory: 'Snack Food', color: 'Pink', size: 'Small' },
+            
+            // --- School/Play/Sport/Toy/Game/Transportation Items (15-26, 47-60) ---
+            // School Supplies
+            { id: 15, emoji: '✏️', name: 'Pencil', category: 'School', subCategory: 'Supply', color: 'Yellow', size: 'Small' },
+            { id: 16, emoji: '📓', name: 'Notebook', category: 'School', subCategory: 'Supply', color: 'Gray', size: 'Small' },
+            // Play Structures
+            { id: 17, emoji: '🛝', name: 'Slide', category: 'Play', subCategory: 'Structure', color: 'Blue', size: 'Large' },
+            { id: 20, emoji: '🎠', name: 'Carousel', category: 'Play', subCategory: 'Structure', color: 'White', size: 'Large' },
+            // Sports Equipment
+            { id: 18, emoji: '🏀', name: 'Basketball', category: 'Sport', subCategory: 'Equipment', color: 'Orange', size: 'Medium' },
+            { id: 19, emoji: '⚽', name: 'Soccer Ball', category: 'Sport', subCategory: 'Equipment', color: 'White', size: 'Medium' },
+            // Toys (Soft/Doll & Blocks/Puzzles)
+            { id: 21, emoji: '🧸', name: 'Teddy Bear', category: 'Toy', subCategory: 'Soft/Doll', color: 'Brown', size: 'Medium' },
+            { id: 22, emoji: '👧', name: 'Doll', category: 'Toy', subCategory: 'Soft/Doll', color: 'Pink', size: 'Medium' }, 
+            { id: 25, emoji: '🟥', name: 'Toy Block', category: 'Toy', subCategory: 'Building/Blocks', color: 'Red', size: 'Small' },
+            { id: 26, emoji: '🧩', name: 'Puzzle Piece', category: 'Toy', subCategory: 'Building/Blocks', color: 'Green', size: 'Small' },
+            // Transportation
+            { id: 23, emoji: '🚗', name: 'Car', category: 'Transportation', subCategory: 'Land', color: 'Red', size: 'Large' },
+            { id: 24, emoji: '🚂', name: 'Train', category: 'Transportation', subCategory: 'Land', color: 'Orange', size: 'Large' },
+            
+            // --- NEW Items (ID 47-60) ---
+            // Games
+            { id: 47, emoji: '🪀', name: 'Yo-yo', category: 'Game', subCategory: 'Activity', color: 'Red', size: 'Small' },
+            { id: 48, emoji: '🎮', name: 'Video Game Console', category: 'Game', subCategory: 'Activity', color: 'Black', size: 'Medium' },
+            { id: 56, emoji: '🃏', name: 'Playing Cards', category: 'Game', subCategory: 'Activity', color: 'White', size: 'Small' },
+            // Toys (Building/Blocks)
+            { id: 49, emoji: '🎲', name: 'Dice', category: 'Toy', subCategory: 'Building/Blocks', color: 'White', size: 'Small' }, 
+            // Sports Equipment
+            { id: 50, emoji: '🏒', name: 'Ice Hockey Stick', category: 'Sport', subCategory: 'Equipment', color: 'Brown', size: 'Large' },
+            { id: 51, emoji: '🎳', name: 'Bowling Pins', category: 'Sport', subCategory: 'Equipment', color: 'White', size: 'Medium' },
+            // School Supplies
+            { id: 52, emoji: '🎒', name: 'Backpack', category: 'School', subCategory: 'Supply', color: 'Blue', size: 'Medium' },
+            { id: 53, emoji: '📎', name: 'Paper Clip', category: 'School', subCategory: 'Supply', color: 'Gray', size: 'Small' },
+            { id: 54, emoji: '📚', name: 'Books', category: 'School', subCategory: 'Supply', color: 'Brown', size: 'Small' },
+            // Transportation
+            { id: 55, emoji: '⛵', name: 'Sailboat', category: 'Transportation', subCategory: 'Water', color: 'White', size: 'Large' }, 
+            // NEW TRANSPORTATION ADDITIONS
+            { id: 57, emoji: '🚲', name: 'Bicycle', category: 'Transportation', subCategory: 'Land', color: 'Blue', size: 'Medium' },
+            { id: 58, emoji: '🛵', name: 'Scooter', category: 'Transportation', subCategory: 'Land', color: 'Red', size: 'Medium' },
+            { id: 59, emoji: '🚢', name: 'Ship', category: 'Transportation', subCategory: 'Water', color: 'Gray', size: 'Large' },
+            { id: 60, emoji: '🚤', name: 'Motorboat', category: 'Transportation', subCategory: 'Water', color: 'White', size: 'Large' },
+        ];
+
+        // 2. All 11 Sorting Challenges with Logic
+        const MASTER_CHALLENGES = {
+            'Color': {
+                label: 'Color', prompt: 'Sort the items by their main COLOR!', color: 'bg-pink-500',
+                zones: [
+                    { value: 'Warm', label: 'WARM Colors (Red, Orange, Yellow, Pink, Brown)', color: 'bg-orange-200 border-orange-400' },
+                    { value: 'Cool', label: 'COOL Colors (Blue, Green, Purple)', color: 'bg-blue-200 border-blue-400' },
+                    { value: 'Neutral', label: 'NEUTRAL Colors (Black, White, Gray)', color: 'bg-gray-200 border-gray-400' }
+                ],
+                filter: () => true, 
+                getZoneValue: (item) => {
+                    const c = item.color;
+                    if (['Red', 'Orange', 'Yellow', 'Pink', 'Brown'].includes(c)) return 'Warm';
+                    if (['Blue', 'Green', 'Purple'].includes(c)) return 'Cool'; 
+                    return 'Neutral'; 
+                }
+            },
+            'Size': {
+                label: 'Size', prompt: 'Sort the items by their SIZE!', color: 'bg-purple-500',
+                zones: [
+                    { value: 'Small', label: 'Small Items', color: 'bg-purple-100 border-purple-400' },
+                    { value: 'Medium', label: 'Medium Items', color: 'bg-yellow-100 border-yellow-400' },
+                    { value: 'Large', label: 'Large Items', color: 'bg-red-100 border-red-400' }
+                ],
+                filter: () => true, 
+                getZoneValue: (item) => item.size
+            },
+            'AnimalType': {
+                label: 'Animal', prompt: 'Sort the ANIMALS by their TYPE (Farm, Zoo, Bird, or Fish)!', color: 'bg-teal-500',
+                zones: [
+                    { value: 'Farm', label: 'Farm Animals 🐄', color: 'bg-indigo-100 border-indigo-400' },
+                    { value: 'Zoo', label: 'Zoo Animals 🐘', color: 'bg-green-100 border-green-400' },
+                    { value: 'Bird', label: 'Birds 🦜', color: 'bg-blue-100 border-blue-400' },
+                    { value: 'Fish', label: 'Fish 🐠', color: 'bg-orange-100 border-orange-400' }
+                ],
+                filter: (item) => item.category === 'Animal',
+                getZoneValue: (item) => item.subCategory
+            },
+            'FoodType': {
+                label: 'Food', 
+                prompt: 'Sort the FOOD by TYPE (Fruit, Vegetable, Meal, or Snack)!', 
+                color: 'bg-red-500',
+                zones: [
+                    { value: 'Fruit', label: 'Fruit 🍎', color: 'bg-red-100 border-red-400' }, 
+                    { value: 'Vegetable', label: 'Vegetable 🥕', color: 'bg-green-100 border-green-400' }, 
+                    { value: 'Meal', label: 'Meal 🍔', color: 'bg-orange-100 border-orange-400' }, 
+                    { value: 'Snack Food', label: 'Snack Food 🍩', color: 'bg-yellow-100 border-yellow-400' } 
+                ],
+                filter: (item) => item.category === 'Food',
+                getZoneValue: (item) => item.subCategory
+            },
+            'SchoolPlaySportType': { 
+                label: 'School/Play/Sport',
+                prompt: 'Sort the items by TYPE (School Supply, Sport Equipment, or Structure)!',
+                color: 'bg-indigo-500',
+                zones: [
+                    { value: 'Supply', label: 'School Supplies 🎒', color: 'bg-indigo-100 border-indigo-400' },
+                    { value: 'Equipment', label: 'Sport Equipment 🏀', color: 'bg-orange-100 border-orange-400' },
+                    { value: 'Structure', label: 'Play Structure 🛝', color: 'bg-blue-100 border-blue-400' }
+                ],
+                filter: (item) => item.category === 'School' || item.category === 'Sport' || item.category === 'Play',
+                getZoneValue: (item) => item.subCategory
+            },
+            'ToyGameType': { 
+                label: 'Toy/Game', 
+                prompt: 'Sort the TOYS AND GAMES by TYPE (Soft/Doll, Blocks/Puzzles, or Game/Activity)!', 
+                color: 'bg-yellow-500',
+                zones: [
+                    { value: 'Soft/Doll', label: 'Soft Toys & Dolls 🧸', color: 'bg-pink-100 border-pink-400' },
+                    { value: 'Building/Blocks', label: 'Blocks & Puzzles 🟥', color: 'bg-green-100 border-green-400' }, 
+                    { value: 'Activity', label: 'Game & Activity 🎮', color: 'bg-red-100 border-red-400' }
+                ],
+                filter: (item) => item.category === 'Toy' || item.category === 'Game',
+                getZoneValue: (item) => item.subCategory
+            },
+            'TransportationType': { 
+                label: 'Transportation', 
+                prompt: 'Sort the VEHICLES by their ENVIRONMENT (Land or Water)!', 
+                color: 'bg-gray-500',
+                zones: [
+                    { value: 'Land', label: 'Land Vehicles 🚗', color: 'bg-amber-100 border-amber-400' },
+                    { value: 'Water', label: 'Watercraft ⛵', color: 'bg-cyan-100 border-cyan-400' }
+                ],
+                filter: (item) => item.category === 'Transportation',
+                getZoneValue: (item) => item.subCategory
+            },
+            'LocationType': {
+                label: 'Location', prompt: 'Sort the items by WHERE you would usually find them (Inside or Outside)!', color: 'bg-green-700',
+                zones: [
+                    { value: 'Inside', label: 'INSIDE 🏠', color: 'bg-green-200 border-green-500' }, 
+                    { value: 'Outside', label: 'OUTSIDE 🌳', color: 'bg-blue-200 border-blue-500' } 
+                ],
+                filter: () => true, 
+                getZoneValue: (item) => {
+                    const outsideEmojis = ['🐘', '🦒', '🐑', '🐄', '🛝', '🎠', '🦜', '🐧', '🐷', '🐔', '🐐', '🐎', '🐅', '🐼', '🐍', '🐦', '🦅', '🦈', 
+                                          '🏀', '⚽', '🏒', '🎳', 
+                                          '🚗', '🚂', '⛵', '🚲', '🛵', '🚢', '🚤' 
+                                         ];
+                    return outsideEmojis.includes(item.emoji) ? 'Outside' : 'Inside';
+                }
+            },
+            'OriginType': {
+                label: 'Nature / Human-Made', 
+                prompt: 'Sort the items based on their ORIGIN—whether they are MADE BY NATURE (🍎🦒) or MADE BY PEOPLE (🚗✏️)!', 
+                color: 'bg-gray-700',
+                zones: [
+                    { value: 'Nature', label: 'MADE BY NATURE 🍎', color: 'bg-teal-200 border-teal-500' }, 
+                    { value: 'Human-Made', label: 'MADE BY PEOPLE 🚗', color: 'bg-orange-200 border-orange-500' } 
+                ],
+                filter: () => true, 
+                getZoneValue: (item) => {
+                    const natureEmojis = ['🐘', '🦒', '🦜', '🐠', '🐑', '🐄', '🐧', '🐟', '🍎', '🥕', '🍇', '🥦',
+                                         '🐷', '🐔', '🐐', '🐎', '🐅', '🐼', '🐍', '🐦', '🦅', '🦈', '🐡',
+                                         '🍅', '🥑', '🥗'];
+                    return natureEmojis.includes(item.emoji) ? 'Nature' : 'Human-Made';
+                }
+            },
+            'MovementType': {
+                label: 'Movement', prompt: 'Sort the items by HOW THEY MOVE (Fly/Swim, Walk/Run, Roll/Slide, or Still)!', color: 'bg-blue-700',
+                zones: [
+                    { value: 'Fly/Swim', label: 'FLY / SWIM 🦜', color: 'bg-teal-100 border-teal-400' }, 
+                    { value: 'Walk/Run', label: 'WALK / RUN 🐘', color: 'bg-yellow-100 border-yellow-400' }, 
+                    { value: 'Roll/Slide/Motion', label: 'ROLL / SLIDE / FLOAT 🚗', color: 'bg-indigo-100 border-indigo-400' }, 
+                    { value: 'Still/Stationary', label: 'STILL 🍎', color: 'bg-gray-100 border-gray-400' } 
+                ],
+                filter: () => true, 
+                getZoneValue: (item) => {
+                    const flySwim = ['🦜', '🐧', '🐠', '🐟', '🐦', '🦅', '🦈', '🐡'];
+                    const walkRun = ['🐘', '🦒', '🐑', '🐄', '👧', '🐷', '🐔', '🐐', '🐎', '🐅', '🐼', '🐍'];
+                    const rollSlideMotion = ['🚗', '🚂', '🏀', '⚽', '🛝', '🎠', '⛵', '🚲', '🛵', '🚢', '🚤']; 
+                    
+                    if (flySwim.includes(item.emoji)) return 'Fly/Swim';
+                    if (walkRun.includes(item.emoji)) return 'Walk/Run';
+                    if (rollSlideMotion.includes(item.emoji)) return 'Roll/Slide/Motion';
+                    
+                    return 'Still/Stationary'; 
+                }
+            },
+            'EdibleType': {
+                label: 'Edible', prompt: 'Sort the items by whether they are EDIBLE (safe to eat) or NOT EDIBLE (not food)!', color: 'bg-green-500',
+                zones: [
+                    { value: 'Edible', label: 'EDIBLE (Food) 🍎', color: 'bg-green-200 border-green-500' }, 
+                    { value: 'Not Edible', label: 'NOT EDIBLE (Not Food) 🐘', color: 'bg-red-200 border-red-500' } 
+                ],
+                filter: () => true, 
+                getZoneValue: (item) => {
+                    const edibleAnimalEmojis = ['🐄', '🐑', '🐷', '🐔', '🐠', '🐟', '🦈', '🐡'];
+                    if (item.category === 'Food' || edibleAnimalEmojis.includes(item.emoji)) {
+                        return 'Edible';
+                    }
+                    return 'Not Edible';
+                }
+            }
+        };
+
+
+        // Item Type for React DND
+        const ItemTypes = { EMOJI: 'emoji' };
+
+        // --- EMOJI COMPONENT (Draggable) ---
+        const EmojiItem = React.memo(({ emoji, id, isDraggable = true, name, onItemClick }) => {
+            const [{ isDragging }, drag] = useDrag(() => ({
+                type: ItemTypes.EMOJI,
+                item: { id },
+                collect: (monitor) => ({
+                    isDragging: monitor.isDragging(),
+                }),
+                canDrag: isDraggable,
+            }), [id, isDraggable]);
+
+            // Click handler for TTS
+            const handleClick = (e) => {
+                e.stopPropagation(); 
+                if (onItemClick && name) {
+                    // Remove emojis from the spoken text
+                    const spokenText = name.replace(/[\uD800-\uDBFF\uDC00-\uDFFF]/g, '').trim(); 
+                    onItemClick(spokenText);
+                }
+            };
+
+            return (
+                <div
+                    ref={isDraggable ? drag : null}
+                    onClick={handleClick} // Attach click handler
+                    className={`text-4xl p-2 rounded-xl shadow-lg transition-all transform ${isDraggable ? 'bg-white border-2 border-gray-200 cursor-grab' : 'bg-white border-2 border-green-400'} ${onItemClick ? 'cursor-pointer hover:bg-gray-100' : ''} ${isDragging ? 'opacity-50 scale-95 ring-4 ring-yellow-400' : 'opacity-100 hover:scale-105'}`}
+                    style={{ touchAction: 'none' }}
+                >
+                    {emoji}
+                </div>
+            );
+        });
+
+        // --- CATEGORY CONTAINER (Drop Zone) ---
+        const CategoryContainer = React.memo(({ zone, onDropEmoji, children, onZoneClick }) => {
+            const [{ isOver, canDrop }, drop] = useDrop(() => ({
+                accept: ItemTypes.EMOJI,
+                drop: (item) => onDropEmoji(item.id, zone.value),
+                collect: (monitor) => ({
+                    isOver: monitor.isOver(),
+                    canDrop: monitor.canDrop(),
+                }),
+            }), [zone.value, onDropEmoji]);
+
+            const isActive = isOver && canDrop;
+            let baseClasses = `${zone.color} p-4 rounded-xl shadow-xl transition-all h-full flex flex-col`;
+            
+            // Apply dynamic border/ring for visual feedback
+            if (isActive) {
+                baseClasses += ' border-4 border-dashed border-yellow-500 ring-4 ring-yellow-300';
+            } else {
+                baseClasses += ' border-2 border-gray-300';
+            }
+
+            // Click handler for the zone title
+            const handleZoneClick = (e) => {
+                e.stopPropagation(); 
+                if (onZoneClick && zone.label) {
+                    // Clean up text for better speech, removing emojis and short instructions in parentheses
+                    const spokenText = zone.label.replace(/\(.*\)/g, '').replace(/[\uD800-\uDBFF\uDC00-\uDFFF]/g, '').trim();
+                    onZoneClick(`Category: ${spokenText}`);
+                }
+            };
+
+            return (
+                <div
+                    ref={drop}
+                    className={`${baseClasses}`}
+                    style={{ minHeight: '150px' }}
+                >
+                    <h2 
+                        className={`text-xl font-extrabold mb-3 text-gray-800 text-center ${onZoneClick ? 'cursor-pointer hover:underline' : ''}`}
+                        onClick={handleZoneClick} // Attach click handler
+                    >
+                        {zone.label}
+                    </h2>
+                    <div className="flex flex-wrap gap-2 justify-center mt-auto">
+                        {children}
+                    </div>
+                    {children.length === 0 && !isActive && (
+                        <p className="text-gray-500 text-center text-sm italic mt-auto pt-4">Drop items here</p>
+                    )}
+                </div>
+            );
+        });
+
+        // --- GAME INTRODUCTION TEXT (Memoized for use with TTS) ---
+        const INTRODUCTION_TEXT = `AI sorting and machine learning is like teaching a super-smart robot how to sort toys into the right boxes! 
+        How the Robot Learns: You Show It Examples. First, you show the robot a big pile of pictures. You point to the picture of a cat and say, "That's a cat!" Then you point to a picture of a dog and say, "That's a dog!" This is called training it with data, lots of information. 
+        It Finds Patterns. The robot looks at all the pictures you showed it and figures out the patterns. It learns that cats have pointy ears and dogs have long noses. 
+        It Gets Smarter. When you give the robot a new picture it has never seen before, it uses the patterns it learned to make a guess. It decides: "Hmm, this new picture has a long tail and tiny paws—it must be a cat!" 
+        How It Sorts. It Uses Its Guess. Once the robot has made its guess, it can do the sorting. If it guesses "cat," it puts the picture into the "cat" box. If it guesses "dog," it puts it into the "dog" box. It Does it Super Fast. It can sort thousands of pictures much faster than a person can! 
+        So, machine learning is the special way the computer learns from examples, and AI sorting is when the computer uses that learning to put things into the right groups! Today you will teach the machine how to sort the items. How many can you get correct?`;
+
+        // --- APP COMPONENT ---
+        const App = () => {
+            const [currentChallengeId, setCurrentChallengeId] = useState(null);
+            const [unsortedItems, setUnsortedItems] = useState([]);
+            const [sortedItems, setSortedItems] = useState({});
+            const [score, setScore] = useState(0);
+            const [gameStatus, setGameStatus] = useState('pending'); // 'pending', 'playing', 'finished'
+            const [isAudioEnabled, setIsAudioEnabled] = useState(false); // State for audio
+            const [hasIntroBeenRead, setHasIntroBeenRead] = useState(false); // State to track if intro was read
+            const [feedback, setFeedback] = useState({ message: '', type: '' });
+
+            const currentChallenge = MASTER_CHALLENGES[currentChallengeId];
+            const totalEmojis = useMemo(() => {
+                if (!currentChallenge) return 0;
+                return MASTER_ITEMS.filter(currentChallenge.filter).length;
+            }, [currentChallenge]);
+
+
+            // --- Core Audio Logic (Using Browser Speech Synthesis) ---
+            const speakText = useCallback((text) => {
+                if (isAudioEnabled && window.speechSynthesis) {
+                    // Stop any current speech before starting a new one
+                    window.speechSynthesis.cancel();
+                    
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    
+                    // Setting voice properties
+                    utterance.pitch = 1.15; // Slightly higher pitch
+                    utterance.rate = 1.0; // Normal rate
+                    
+                    // Attempt to use a specific voice if available (optional)
+                    // const voices = window.speechSynthesis.getVoices();
+                    // const targetVoice = voices.find(v => v.name.includes('Google US English')); 
+                    // if (targetVoice) { utterance.voice = targetVoice; }
+
+                    window.speechSynthesis.speak(utterance);
+                }
+            }, [isAudioEnabled]);
+
+            const toggleAudio = useCallback(() => {
+                setIsAudioEnabled(prev => {
+                    const newState = !prev;
+                    if (window.speechSynthesis) {
+                        window.speechSynthesis.cancel(); // Always cancel speech when toggling
+                    }
+                    if (newState) {
+                        // Audio turned ON: Give instruction to click the introduction box
+                        speakText("Audio is now on. Please click the introduction box to hear the game's description.");
+                    }
+                    return newState;
+                });
+            }, [speakText]);
+
+            // New function to handle manual reading of the title/intro
+            const readIntroduction = useCallback(() => {
+                if (isAudioEnabled && !hasIntroBeenRead) {
+                    // Read the title and the full introduction
+                    const textToRead = `AI Sorting Adventure. ${INTRODUCTION_TEXT}`;
+                    speakText(textToRead);
+                    setHasIntroBeenRead(true); // Mark as read
+                } else if (isAudioEnabled) {
+                    speakText("The introduction has already been read. Click on challenge buttons, categories, or items for audio assistance.");
+                }
+            }, [isAudioEnabled, hasIntroBeenRead, speakText]);
+
+
+            // --- Core Game Logic ---
+
+            // 1. Start New Challenge
+            const startNewChallenge = useCallback((challengeId) => {
+                const config = MASTER_CHALLENGES[challengeId];
+                if (!config) return;
+
+                // Reset state
+                setCurrentChallengeId(challengeId);
+                setScore(0);
+                setGameStatus('playing');
+                setFeedback({ message: '', type: '' }); 
+                
+                if (window.speechSynthesis) {
+                     window.speechSynthesis.cancel();
+                }
+
+                const filteredItems = MASTER_ITEMS.filter(config.filter);
+                setUnsortedItems(filteredItems);
+
+                const initialSortedState = config.zones.reduce((acc, zone) => {
+                    acc[zone.value] = [];
+                    return acc;
+                }, {});
+                setSortedItems(initialSortedState);
+                
+                // Speak the challenge prompt when game starts
+                const promptText = config.prompt.replace(/[\uD800-\uDBFF\uDC00-\uDFFF]/g, '').replace(/\!/g, '.');
+                speakText(`New challenge started. The goal is to sort the items based on: ${promptText}`);
+
+            }, [speakText]);
+
+            // 2. Drop Handler
+            const handleDropEmoji = useCallback((draggedEmojiId, targetZoneValue) => {
+                if (!currentChallenge) return;
+
+                const draggedItem = unsortedItems.find(item => item.id === parseInt(draggedEmojiId));
+                if (!draggedItem) return; 
+
+                const expectedZoneValue = currentChallenge.getZoneValue(draggedItem);
+                
+                // 1. Check for correctness
+                if (targetZoneValue !== expectedZoneValue) {
+                    setFeedback({ message: '🚫 Try again!', type: 'error' });
+                    speakText("Incorrect. Try again.");
+                    setTimeout(() => setFeedback({ message: '', type: '' }), 1500);
+                    
+                    return;
+                }
+
+                // 2. CORRECT DROP (Move the item)
+                
+                setUnsortedItems(prevUnsorted => prevUnsorted.filter(e => e.id !== draggedItem.id));
+
+                setSortedItems(prevSorted => ({
+                    ...prevSorted,
+                    [targetZoneValue]: [...prevSorted[targetZoneValue], draggedItem]
+                }));
+                
+                setScore(s => s + 1);
+
+            }, [currentChallenge, unsortedItems, speakText]);
+
+            // 3. Win Condition Check
+            useEffect(() => {
+                if (gameStatus === 'playing' && unsortedItems.length === 0 && totalEmojis > 0) {
+                    setGameStatus('finished');
+                     if (window.speechSynthesis) {
+                        window.speechSynthesis.cancel();
+                        speakText(`Challenge Complete! You got ${totalEmojis} out of ${totalEmojis} correct. You did a fantastic job.`);
+                    }
+                }
+            }, [unsortedItems.length, gameStatus, totalEmojis, speakText]);
+
+
+            // --- UI Rendering Helpers ---
+
+            const renderChallengeButtons = () => (
+                <div className="flex flex-wrap justify-center gap-2 my-6">
+                    {Object.entries(MASTER_CHALLENGES).map(([id, config]) => (
+                        <button
+                            key={id}
+                            onClick={() => startNewChallenge(id)}
+                            // Click on the button to start the challenge
+                            className={`sort-button text-white font-bold py-2 px-4 rounded-full transition-all shadow-md active:scale-95 text-sm sm:text-base ${config.color} hover:shadow-lg`}
+                        >
+                            {config.label}
+                        </button>
+                    ))}
+                </div>
+            );
+            
+            const renderDropZones = () => {
+                if (!currentChallenge) return null;
+
+                const numZones = currentChallenge.zones.length;
+                let gridClass = 'grid-cols-2 lg:grid-cols-4'; 
+                if (numZones === 3) gridClass = 'grid-cols-1 md:grid-cols-3';
+                if (numZones === 2) gridClass = 'grid-cols-1 md:grid-cols-2';
+                
+                if (numZones === 3 && (currentChallengeId === 'SchoolPlaySportType' || currentChallengeId === 'ToyGameType')) {
+                    gridClass = 'grid-cols-1 md:grid-cols-3';
+                }
+
+                return (
+                    <div className={`grid gap-4 mb-8 ${gridClass}`}>
+                        {currentChallenge.zones.map((zone, index) => (
+                            <CategoryContainer
+                                key={zone.value}
+                                zone={zone}
+                                onDropEmoji={handleDropEmoji}
+                                onZoneClick={speakText} // Pass speakText to make zone titles clickable
+                            >
+                                {/* Pass speakText to sorted items */}
+                                {sortedItems[zone.value] && sortedItems[zone.value].map(emoji => (
+                                    <EmojiItem 
+                                        key={emoji.id} 
+                                        {...emoji} 
+                                        isDraggable={false} 
+                                        onItemClick={speakText}s
+                                    />
+                                ))}
+                            </CategoryContainer>
+                        ))}
+                    </div>
+                );
+            };
+
+            const renderUnsortedArea = () => (
+                <div className="bg-gray-100 p-6 rounded-xl shadow-inner border-2 border-gray-300 min-h-[150px]">
+                    <h2 className="text-2xl font-bold mb-4 text-gray-800">
+                        Unsorted Items <span className="text-sm font-normal">({unsortedItems.length} remaining)</span>
+                    </h2>
+                    <div className="flex flex-wrap gap-3 justify-center">
+                        {/* Pass speakText to unsorted items */}
+                        {unsortedItems.map(item => (
+                            <EmojiItem 
+                                key={item.id} 
+                                {...item} 
+                          D        isDraggable={gameStatus === 'playing'} 
+                                onItemClick={speakText} 
+                            />
+                        ))}
+                    </div>
+                    {gameStatus === 'pending' && (
+                        <p className="text-center text-xl text-indigo-500 font-semibold mt-4">
+                            Select a Challenge above to start sorting!
+                        </p>
+                    )}
+                    {gameStatus === 'playing' && unsortedItems.length === 0 && (
+                        <p className="text-center text-xl text-green-600 font-semibold mt-4">
+                            Checking final score...
+                        </p>
+                    )}
+            D        {gameStatus === 'finished' && (
+                        <p className="text-center text-xl text-green-600 font-semibold mt-4">
+                            Game Over! Scroll up to see your results.
+            D            </p>
+                    )}
+                </div>
+            );
+
+            // Function to handle clicking the main prompt text
+            const handlePromptClick = useCallback(() => {
+                if (currentChallenge) {
+            D        // Clean up text for better speech, removing emojis and bold markdown
+                    const promptText = currentChallenge.prompt.replace(/[\uD800-\uDBFF\uDC00-\uDFFF]/g, '').replace(/\!/g, '.').replace(/\*\*/g, '').trim();
+                    speakText(`The current challenge is: ${promptText}`);
+                } else {
+                    speakText("Please select a challenge from the buttons below to begin the sorting game.");
+        D        }
+            }, [currentChallenge, speakText]);
+
+
+            const renderGame = () => (
+                <>
+                    {/* Incorrect Drop Feedback */}
+                    {feedback.message && (
+                        <div className="fixed top-0 left-0 right-0 z-50 p-4 text-center">
+        D                  <div className="inline-block bg-red-600 text-white text-2xl font-black py-3 px-6 rounded-full shadow-2xl animate-pulse-once">
+                                {feedback.message}
+                            </div>
+                        </div>
+                    )}
+                    
+                    <div className="mb-8 p-4 bg-white rounded-xl shadow-md border border-gray-200">
+                        <h1 className="text-4xl font-extrabold text-center text-indigo-700">
+                            AI Sorting Adventure
+                      s</h1>
+                        
+                        {/* --- START: INTRODUCTION BLOCK (Now Clickable for TTS) --- */}
+                        <div 
+                            className={`mt-4 p-4 rounded-lg shadow-inner border text-gray-700 transition-colors ${isAudioEnabled ? 'bg-indigo-100 border-indigo-400 cursor-pointer hover:bg-indigo-200' : 'bg-gray-100 border-gray-300'}`}
+                            onClick={readIntroduction} // Make the whole box clickable
+                        >
+                            <p className="text-sm leading-relaxed">
+                                {INTRODUCTION_TEXT}
+                    s     </p>
+                            {isAudioEnabled && (
+        s                       <p className="text-center text-indigo-700 font-bold text-sm mt-3 italic">
+                                    {hasIntroBeenRead ? "(Introduction has been read)" : "(Click this box to read introduction)"}
+                                </p>
+                        s   )}
+                        </div>
+                        {/* --- END: INTRODUCTION BLOCK --- */}
+                        
+                        {renderChallengeButtons()}
+                    </div>
+
+                    {gameStatus === 'finished' && (
+                        <div className="mb-8 p-6 bg-green-100 border-4 border-dashed border-green-500 rounded-xl shadow-lg text-center">
+        d                 <h2 className="text-4xl font-black text-green-700">Challenge Complete! 🥳</h2>
+                            <p className="text-2xl font-semibold text-gray-800 mt-2">
+        s                       Final Score: {score} / {totalEmojis}
+                            </p>
+                            <p className="text-lg text-gray-700 mt-2">You did a fantastic job sorting all the items!</p>
+        D               </div>
+                    )}
+
+                    {gameStatus === 'playing' && currentChallenge && (
+                        <div className={`mb-8 p-4 rounded-xl shadow-lg text-white text-center ${currentChallenge.color}`}>
+                            <h2 
+                                className={`text-3xl font-extrabold ${isAudioEnabled ? 'cursor-pointer hover:underline' : ''}`}
+                                onClick={handlePromptClick} // Make prompt clickable for TTS
+                            >
+                                {currentChallenge.prompt}
+        D                   </h2>
+                            <p className="text-xl font-bold mt-2">Score: {score} / {totalEmojis}</p>
+                        </div>
+                    )}
+                    
+                    {renderDropZones()}
+                    {renderUnsortedArea()}
+                </>
+            );
+
+            // Main component render
+            return (
+                <div className="container mx-auto p-4 max-w-7xl">
+                    
+                    {/* Audio Toggle Button */}
+                    <div className="fixed top-4 right-4 z-50">
+                        <button
+                            onClick={toggleAudio}
+                            className={`text-4xl p-3 rounded-full shadow-lg transition-transform active:scale-90 ${isAudioEnabled ? 'bg-green-500' : 'bg-red-500'}`}
+                        >
+                            {isAudioEnabled ? '🔊' : '🔈'}
+                        </button>
+                    </div>
+
+            s     {renderGame()}
+                </div>
+            );
+        };
+
+    </script>
+
+    <script type="text/babel">
+        const container = document.getElementById('root');
+        const root = ReactDOM.createRoot(container);
+        
+        // Render the App, wrapped in the DndProvider and StrictMode
+        root.render(
+            <React.StrictMode>
+                <DndProvider backend={HTML5Backend}>
+                    <App />
+                </DndProvider>
+            </React.StrictMode>
+        );
+    </script>
+
+</body>
+</html>
